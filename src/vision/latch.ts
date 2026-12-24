@@ -56,6 +56,8 @@ export class VisionLatch {
   private readonly options: LatchOptions;
   private last: VisionWorld | null = null;
   private age = 0;
+  /** Last group the HUD legibly showed. Kept through the frames it did not. */
+  private groupHint: 'solid' | 'stripe' | null = null;
 
   constructor(options: Partial<LatchOptions> = {}) {
     this.options = { ...DEFAULT_LATCH, ...options };
@@ -64,6 +66,7 @@ export class VisionLatch {
   reset(): void {
     this.last = null;
     this.age = 0;
+    this.groupHint = null;
   }
 
   /**
@@ -77,9 +80,12 @@ export class VisionLatch {
    */
   push(result: VisionResult, moving = false): LatchedVision | null {
     if (isVisionWorld(result)) {
-      this.last = result;
+      let reading = result;
+      if (result.groupHint) this.groupHint = result.groupHint;
+      else if (this.groupHint) reading = { ...result, groupHint: this.groupHint };
+      this.last = reading;
       this.age = 0;
-      return { ...result, age: 0, fade: 1, rejection: null };
+      return { ...reading, age: 0, fade: 1, rejection: null };
     }
 
     if (!this.last) return null;

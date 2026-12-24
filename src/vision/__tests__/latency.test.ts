@@ -15,8 +15,12 @@ describe('responsive latency preset', () => {
     expect(RESPONSIVE_SMOOTHING.ballAlpha).toBeGreaterThan(DEFAULT_SMOOTHING.ballAlpha);
   });
 
-  it('holds a stale reading for far fewer frames', () => {
-    expect(RESPONSIVE_LATCH.holdFrames).toBeLessThanOrEqual(3);
+  it('holds a stale reading through an emoji or chat-bubble occlusion', () => {
+    // The hold is now measured against an occlusion (several seconds), not
+    // against the old "flicker" tolerance. Fresh readings are still adopted on
+    // the first frame; only a rejected frame falls back to the held one.
+    expect(RESPONSIVE_LATCH.holdFrames).toBeGreaterThanOrEqual(30);
+    expect(INSTAN_LATCH.holdFrames).toBeGreaterThanOrEqual(20);
     const latch = new VisionLatch(RESPONSIVE_LATCH);
     expect(latch).toBeInstanceOf(VisionLatch);
   });
@@ -24,7 +28,6 @@ describe('responsive latency preset', () => {
   it('instan adopts the aim without any averaging', () => {
     expect(INSTAN_SMOOTHING.aimAlpha).toBe(1);
     expect(INSTAN_SMOOTHING.aimSnapRadians).toBe(Math.PI);
-    expect(INSTAN_LATCH.holdFrames).toBeLessThanOrEqual(2);
     expect(INSTAN_LATCH.minFade).toBe(1);
   });
 });

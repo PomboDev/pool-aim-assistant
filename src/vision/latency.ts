@@ -10,7 +10,7 @@ export const RESPONSIVE_SMOOTHING = {
 };
 
 export const RESPONSIVE_LATCH = {
-  holdFrames: 3,
+  holdFrames: 45,
   fadeAfterFrames: 1,
   minFade: 0.5,
 };
@@ -25,7 +25,7 @@ export const INSTAN_SMOOTHING = {
 };
 
 export const INSTAN_LATCH = {
-  holdFrames: 2,
+  holdFrames: 30,
   fadeAfterFrames: 0,
   minFade: 1,
 };

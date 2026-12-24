@@ -123,6 +123,9 @@ export function useCapture(
   const onLostRef = useRef(onLost);
   onLostRef.current = onLost;
 
+  /** Last accepted ball count, and a suspicious jump waiting to persist. */
+  const lastCountRef = useRef<number | null>(null);
+  const suspectRef = useRef<{ count: number; frames: number } | null>(null);
   const rateRef = useRef({ count: 0, since: 0, fps: 0 });
   const lastUiUpdateRef = useRef(0);
 
@@ -142,7 +145,35 @@ export function useCapture(
 
         const tracked = smoother.push(frame);
         const result = worldFromAnalysis(tracked, adjustRef.current);
-        const latched = latch.push(result, tracked.ballsMoving);
+
+        // Chat emojis and quick-chat banners cover the felt with round, bright
+        // blobs. A single good-looking frame with extra “balls” is far more
+        // likely to be an emoji than a new ball existing. Hold the last clean
+        // reading while a jump up in ball count persists for less than two
+        // seconds; a real new rack still gets adopted once it stays put.
+        let accepted = result;
+        if (isVisionWorld(result)) {
+          const n = result.world.balls.length;
+          const prev = lastCountRef.current;
+          if (prev !== null && n > prev + 1 && !tracked.ballsMoving) {
+            let s = suspectRef.current;
+            if (s && s.count === n) s.frames += 1;
+            else {
+              s = { count: n, frames: 1 };
+              suspectRef.current = s;
+            }
+            if (s.frames < 30) accepted = { reason: 'ball count jump' };
+            else {
+              lastCountRef.current = n;
+              suspectRef.current = null;
+            }
+          } else {
+            lastCountRef.current = n;
+            suspectRef.current = null;
+          }
+        }
+
+        const latched = latch.push(accepted, tracked.ballsMoving);
 
         // The overlay path, at full rate. A rejected frame draws the last good
         // reading rather than nothing: menus, pocket animations and the shot
@@ -183,6 +214,8 @@ export function useCapture(
         if (!event.running) {
           smoother.reset();
           latch.reset();
+          lastCountRef.current = null;
+          suspectRef.current = null;
           setVision(null);
           setStats(EMPTY_STATS);
           rateRef.current = { count: 0, since: 0, fps: 0 };
@@ -210,6 +243,8 @@ export function useCapture(
       setError(null);
       smoother.reset();
       latch.reset();
+      lastCountRef.current = null;
+      suspectRef.current = null;
       const granted = await OverlayNative.startCapture(config);
       if (!granted) setError('Screen capture was declined.');
     } catch (e) {
