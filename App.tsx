@@ -13,6 +13,7 @@ import {
   type CalibrationAdjustment,
 } from './src/calibration/tableProfile';
 import { buildScene, type SceneOptions } from './src/overlay/scene';
+import { planShot, planSummary } from './src/planner/solver';
 import { DEFAULT_THEME } from './src/overlay/theme';
 import { predictShot } from './src/physics/engine';
 import { CUE_POWER_CM_S, CUE_SPIN } from './src/physics/gamePhysics';
@@ -107,6 +108,7 @@ export default function App() {
   const [showTable, setShowTable] = useState(false);
   const [showBalls, setShowBalls] = useState(false);
   const [showCutAngle, setShowCutAngle] = useState(true);
+  const [showPlanner, setShowPlanner] = useState(true);
 
   const screen = overlay.metrics;
 
@@ -180,6 +182,7 @@ export default function App() {
     engine,
     captureConfig,
     postShot,
+    planner: showPlanner,
     scene: { showTable, showBalls, showCutAngle } as SceneOptions,
   });
   liveRef.current = {
@@ -188,6 +191,7 @@ export default function App() {
     engine,
     captureConfig,
     postShot,
+    planner: showPlanner,
     scene: { showTable, showBalls, showCutAngle },
   };
 
@@ -320,6 +324,8 @@ export default function App() {
         ...s.scene,
         guided: true,
         fade: vision.fade,
+        plan: s.planner ? planShot(vision.world) : null,
+        aimAngle: angle,
         primaryGap: primaryGapForCapture(
           DEFAULT_THEME.primary,
           vision.world.table.ballRadius,
@@ -413,9 +419,21 @@ export default function App() {
     [world, effectiveAim, effectivePower, firstContact, contactPoint, measuredBounce, spin, engine]
   );
 
+  const previewPlan = useMemo(
+    () => (showPlanner ? planShot(world) : null),
+    [world, showPlanner]
+  );
+
   const scene = useMemo(
-    () => buildScene(world, prediction, { showTable, showBalls, showCutAngle }),
-    [world, prediction, showTable, showBalls, showCutAngle]
+    () =>
+      buildScene(world, prediction, {
+        showTable,
+        showBalls,
+        showCutAngle,
+        plan: previewPlan,
+        aimAngle: autoAim ? effectiveAim : null,
+      }),
+    [world, prediction, showTable, showBalls, showCutAngle, previewPlan, autoAim, effectiveAim]
   );
 
   // While capture is running `onVision` owns the overlay, and pushing here as
@@ -563,7 +581,7 @@ export default function App() {
         style={styles.left}
         contentContainerStyle={styles.columnContent}
       >
-        <Text style={styles.title}>Aim Assistant</Text>
+        <Text style={styles.title}>SkyCue</Text>
         <Text style={styles.subtitle}>
           {screen.width}x{screen.height} px · {screen.density.toFixed(2)}x
         </Text>
@@ -593,6 +611,14 @@ export default function App() {
             value={
               prediction.primaryContact
                 ? `${(prediction.primaryContact.cutAngle * DEG).toFixed(1)}°`
+                : '—'
+            }
+          />
+          <Stat
+            label="Shot plan"
+            value={
+              previewPlan
+                ? planSummary(previewPlan, autoAim ? effectiveAim : null)
                 : '—'
             }
           />
@@ -957,6 +983,11 @@ export default function App() {
           <Toggle label="Table outline and pockets" value={showTable} onChange={setShowTable} />
           <Toggle label="Ball positions" value={showBalls} onChange={setShowBalls} />
           <Toggle label="Cut angle readout" value={showCutAngle} onChange={setShowCutAngle} />
+          <Toggle
+            label="Shot planner (best pot + turn hint)"
+            value={showPlanner}
+            onChange={setShowPlanner}
+          />
         </Section>
       </ScrollView>
     </View>

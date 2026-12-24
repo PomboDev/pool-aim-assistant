@@ -12,6 +12,8 @@ import type {
   World,
 } from '../physics/types';
 import { resolveTheme, type OverlayTheme } from './theme';
+import { buildPlanMarks } from '../planner/scene';
+import type { ShotPlan } from '../planner/solver';
 
 export interface SceneOptions {
   theme?: Partial<OverlayTheme>;
@@ -52,6 +54,10 @@ export interface SceneOptions {
    * clear as well, because the bounce is measured off it.
    */
   guided?: boolean;
+  /** The planner's chosen shot, when one is on screen. */
+  plan?: ShotPlan | null;
+  /** The game's current aim angle, for the planner's turn hint. */
+  aimAngle?: number | null;
   /**
    * Global alpha multiplier, 0..1. Used to dim the overlay while it is coasting
    * on a held reading, so a stale prediction looks stale instead of looking
@@ -159,6 +165,16 @@ export function buildScene(
       color: theme.potted,
       width: theme.outlineWidth + 1,
     });
+  }
+
+  if (options.plan) {
+    const marks = buildPlanMarks(world, options.plan, {
+      aimAngle: options.aimAngle ?? null,
+      theme: options.theme,
+    });
+    polylines.push(...(marks.polylines ?? []));
+    circles.push(...(marks.circles ?? []));
+    labels.push(...(marks.labels ?? []));
   }
 
   if (opts.fade < 1) {

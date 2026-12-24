@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Aim Assistant",
+    "name": "SkyCue",
     "slug": "aim-assistant",
-    "version": "1.2.7",
+    "version": "2.0.0",
     "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.aimassistant.overlay",
-      "versionCode": 14,
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",

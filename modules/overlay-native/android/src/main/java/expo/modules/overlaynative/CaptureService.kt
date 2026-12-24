@@ -263,6 +263,10 @@ class CaptureService : Service() {
   }
 
   private fun onImageAvailable(reader: ImageReader) {
+    // A frame already queued on the old reader when resizePipeline() swapped it
+    // out still lands here after captureWidth/Height have changed. Analysing it
+    // with the new dimensions reads past the old buffer. Drop it instead.
+    if (reader !== imageReader) return
     if (busy) return
     val image = try {
       reader.acquireLatestImage()
@@ -283,7 +287,9 @@ class CaptureService : Service() {
       // The virtual display is captureWidth wide; only the analysis scale maps
       // back to screen space, so derive it from the real screen instead of the
       // requested scale, which was rounded.
-      val toScreen = screenWidth.toFloat() / captureWidth
+      val width = image.width
+      val height = image.height
+      val toScreen = screenWidth.toFloat() / width
 
       if (CaptureController.relearnCloth) {
         CaptureController.relearnCloth = false
@@ -292,8 +298,8 @@ class CaptureService : Service() {
 
       val result = analyzer.analyze(
         buffer = plane.buffer,
-        width = captureWidth,
-        height = captureHeight,
+        width = width,
+        height = height,
         rowStride = plane.rowStride,
         pixelStride = plane.pixelStride,
         toScreen = toScreen,

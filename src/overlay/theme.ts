@@ -19,6 +19,8 @@ export interface OverlayTheme {
   cueBall: string;
   /** Highlight drawn where a ball drops. */
   potted: string;
+  /** Best-shot planner marks. Must stay outside the aim detector's mask. */
+  plan: string;
   text: string;
 
   primaryWidth: number;
@@ -30,6 +32,7 @@ export interface OverlayTheme {
   dash: number;
   markerRadius: number;
   textSize: number;
+  planWidth: number;
   /** Alpha multiplier applied once per generation of struck ball. */
   depthFalloff: number;
   /**
@@ -70,6 +73,7 @@ export const DEFAULT_THEME: OverlayTheme = {
   // 0.341 saturation, which clears the 0.34 cut-off by nothing worth having.
   cueBall: '#99FFE08C',
   potted: '#FFB388FF',
+  plan: '#FFB8FF2C',
   text: '#F2FFF07A',
 
   primaryWidth: 2.5,
@@ -80,6 +84,7 @@ export const DEFAULT_THEME: OverlayTheme = {
   dash: 12,
   markerRadius: 7,
   textSize: 30,
+  planWidth: 3,
   depthFalloff: 0.72,
   ghostScale: 1.4,
 };
