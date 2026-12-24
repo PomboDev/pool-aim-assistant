@@ -10,6 +10,7 @@
 import type { OverlayScene } from '../../modules/overlay-native/src/OverlayNative.types';
 import { resolveTheme, type OverlayTheme } from '../overlay/theme';
 import type { World } from '../physics/types';
+import { add, normalize, scale, sub } from '../physics/vec2';
 import { aimCorrection, type ShotPlan } from './solver';
 
 export interface PlanSceneOptions {
@@ -34,16 +35,25 @@ export function buildPlanMarks(
   const circles = [];
   const labels = [];
 
+  // Screen capture sees our own overlay too. The ball detector works on a
+  // distance transform of the non-cloth mask, so a line drawn across a ball
+  // splits it in two and the ball disappears. Start both lines at the ball's
+  // rim (not its centre) and keep the rings outside the ball's face.
+  const aimDir = normalize(sub(plan.ghost, cue.position));
+  const cueRim = add(cue.position, scale(aimDir, r * 1.4));
+  const objectDir = normalize(sub(pocket.center, target.position));
+  const targetRim = add(target.position, scale(objectDir, r * 1.4));
+
   // Cue ball → ghost: the line to point the cue down.
   polylines.push({
-    points: [cue.position.x, cue.position.y, plan.ghost.x, plan.ghost.y],
+    points: [cueRim.x, cueRim.y, plan.ghost.x, plan.ghost.y],
     color: theme.plan,
     width: theme.planWidth,
     dash: 18,
   });
   // Object ball → pocket: what this shot is for.
   polylines.push({
-    points: [target.position.x, target.position.y, pocket.center.x, pocket.center.y],
+    points: [targetRim.x, targetRim.y, pocket.center.x, pocket.center.y],
     color: theme.plan,
     width: theme.planWidth,
     dash: 12,
@@ -52,14 +62,14 @@ export function buildPlanMarks(
   circles.push({
     x: target.position.x,
     y: target.position.y,
-    radius: r * 1.18,
+    radius: r * 1.35,
     color: theme.plan,
     width: theme.planWidth,
   });
   circles.push({
     x: plan.ghost.x,
     y: plan.ghost.y,
-    radius: r * 1.08,
+    radius: r * 1.3,
     color: theme.plan,
     width: theme.planWidth,
   });
