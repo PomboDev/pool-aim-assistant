@@ -127,6 +127,7 @@ export function useCapture(
   const lastCountRef = useRef<number | null>(null);
   const suspectRef = useRef<{ count: number; frames: number } | null>(null);
   const rateRef = useRef({ count: 0, since: 0, fps: 0 });
+  const debugLoggedAtRef = useRef(0);
   const lastUiUpdateRef = useRef(0);
 
   useEffect(() => {
@@ -145,6 +146,23 @@ export function useCapture(
 
         const tracked = smoother.push(frame);
         const result = worldFromAnalysis(tracked, adjustRef.current);
+
+        // Temporary detection telemetry for tuning (logcat tag ReactNativeJS).
+        if (now - debugLoggedAtRef.current >= 750) {
+          debugLoggedAtRef.current = now;
+          console.log(
+            '[SkyCueDbg] ' +
+              JSON.stringify({
+                n: tracked.balls.length,
+                kinds: tracked.balls.map((b) => b.kind).join(','),
+                balls: tracked.balls.map((b) => [Math.round(b.x), Math.round(b.y)]),
+                aim: tracked.aimAngle === null ? null : Math.round((tracked.aimAngle * 180) / Math.PI),
+                live: tracked.aimIsLive,
+                note: isVisionWorld(result) ? null : result.reason,
+                group: isVisionWorld(result) ? result.groupHint : null,
+              })
+          );
+        }
 
         // Chat emojis and quick-chat banners cover the felt with round, bright
         // blobs. A single good-looking frame with extra “balls” is far more
