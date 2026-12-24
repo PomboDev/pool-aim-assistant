@@ -80,6 +80,8 @@ export interface VisionWorld {
    * selector is greyed out or off screen — a centre strike either way.
    */
   spin: Vec2 | null;
+  /** "solid" or "stripe" when the top-left HUD row was legible. */
+  groupHint: 'solid' | 'stripe' | null;
 }
 
 export interface VisionRejection {
@@ -197,6 +199,7 @@ export function worldFromAnalysis(
       analysis.spinX != null && analysis.spinY != null
         ? { x: analysis.spinX, y: analysis.spinY }
         : null,
+    groupHint: analysis.hudGroup ?? null,
   };
 }
 

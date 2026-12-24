@@ -428,6 +428,8 @@ export interface FrameAnalysis {
    * table skin the detector has never seen goes wrong.
    */
   clothColor: string | null;
+  /** Local player's HUD group read off the top-left ball icons, when legible. */
+  hudGroup?: 'solid' | 'stripe' | null;
   /** Why a frame produced nothing useful, when it did. */
   note: string | null;
 }

@@ -109,6 +109,7 @@ export default function App() {
   const [showBalls, setShowBalls] = useState(false);
   const [showCutAngle, setShowCutAngle] = useState(true);
   const [showPlanner, setShowPlanner] = useState(true);
+  const [groupMode, setGroupMode] = useState<'auto' | 'solid' | 'stripe'>('auto');
 
   const screen = overlay.metrics;
 
@@ -183,6 +184,7 @@ export default function App() {
     captureConfig,
     postShot,
     planner: showPlanner,
+    groupMode,
     scene: { showTable, showBalls, showCutAngle } as SceneOptions,
   });
   liveRef.current = {
@@ -192,6 +194,7 @@ export default function App() {
     captureConfig,
     postShot,
     planner: showPlanner,
+    groupMode,
     scene: { showTable, showBalls, showCutAngle },
   };
 
@@ -324,7 +327,14 @@ export default function App() {
         ...s.scene,
         guided: true,
         fade: vision.fade,
-        plan: s.planner ? planShot(vision.world) : null,
+        plan: s.planner
+          ? planShot(
+              vision.world,
+              s.groupMode === 'auto'
+                ? vision.groupHint ? { group: vision.groupHint } : undefined
+                : { group: s.groupMode }
+            )
+          : null,
         aimAngle: angle,
         primaryGap: primaryGapForCapture(
           DEFAULT_THEME.primary,
@@ -419,9 +429,14 @@ export default function App() {
     [world, effectiveAim, effectivePower, firstContact, contactPoint, measuredBounce, spin, engine]
   );
 
+  const activeGroup = groupMode === 'auto' ? capture.vision?.groupHint ?? null : groupMode;
+
   const previewPlan = useMemo(
-    () => (showPlanner ? planShot(world) : null),
-    [world, showPlanner]
+    () =>
+      showPlanner
+        ? planShot(world, activeGroup ? { group: activeGroup } : undefined)
+        : null,
+    [world, showPlanner, activeGroup]
   );
 
   const scene = useMemo(
@@ -622,6 +637,7 @@ export default function App() {
                 : '—'
             }
           />
+          <Stat label="My group" value={activeGroup ?? '—'} />
         </View>
 
         <Section title="Live game">
@@ -976,6 +992,23 @@ export default function App() {
             Measured at 2340x1080. Devices with a different aspect ratio need the
             offset and scale nudges, because the game letterboxes rather than
             stretching.
+          </Note>
+        </Section>
+
+        <Section title="My balls">
+          <SegmentedControl<'auto' | 'solid' | 'stripe'>
+            options={[
+              { value: 'auto', label: 'Auto (HUD)' },
+              { value: 'solid', label: 'Solids' },
+              { value: 'stripe', label: 'Stripes' },
+            ]}
+            value={groupMode}
+            onChange={setGroupMode}
+          />
+          <Note>
+            Auto reads your group from the seven ball icons under your name at the
+            top left. The solver then only offers pots on your own balls. Override
+            it here if the read is wrong.
           </Note>
         </Section>
 

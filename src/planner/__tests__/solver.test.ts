@@ -96,6 +96,12 @@ describe('planShot', () => {
     expect(planShot(onlyEight)?.targetId).toBe(targetId);
   });
 
+  it('only offers your own group once it is known', () => {
+    const { world } = straightLayout();
+    expect(planShot(world, { group: 'solid' })?.targetId).toBe('three');
+    expect(planShot(world, { group: 'stripe' })).toBeNull();
+  });
+
   it('returns null without a cue ball', () => {
     const { world } = straightLayout();
     expect(planShot({ table, balls: world.balls.filter((b) => b.kind !== 'cue') })).toBeNull();

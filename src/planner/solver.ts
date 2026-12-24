@@ -44,6 +44,8 @@ export interface ShotPlan {
 }
 
 export interface ShotPlanOptions {
+  /** Only offer balls of this group. Omit to consider either group. */
+  group?: 'solid' | 'stripe' | null;
   /** Largest cut angle worth offering, in radians. Default 72°. */
   maxCutAngle?: number;
   /**
@@ -171,8 +173,16 @@ export function planShot(
   );
   if (others.length === 0) return null;
 
-  const nonEight = others.filter((b) => b.kind !== 'eight');
-  const targets = nonEight.length > 0 ? nonEight : others;
+  let targets: Ball[];
+  if (options.group) {
+    // Once a group is known, only its balls are legal targets; the eight only
+    // becomes available after the last one of them has gone.
+    targets = others.filter((b) => b.kind === options.group);
+    if (targets.length === 0) targets = others.filter((b) => b.kind === 'eight');
+  } else {
+    const nonEight = others.filter((b) => b.kind !== 'eight');
+    targets = nonEight.length > 0 ? nonEight : others;
+  }
 
   const radius = world.table.ballRadius;
   const pf = world.table.playfield;

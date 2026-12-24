@@ -557,6 +557,8 @@ class AnalysisResult(
    * has never seen goes wrong.
    */
   val clothColor: String? = null,
+  /** "solid" or "stripe" when the local player's HUD row could be read. */
+  val hudGroup: String? = null,
   val note: String? = null
 ) {
   fun toMap(): Map<String, Any?> = mapOf(
@@ -591,6 +593,7 @@ class AnalysisResult(
     "spinX" to spinX,
     "spinY" to spinY,
     "clothColor" to clothColor,
+    "hudGroup" to hudGroup,
     "note" to note
   )
 }
@@ -1092,8 +1095,63 @@ class TableAnalyzer {
       bounceY = bounce?.let { it.y * toScreen },
       bounceAngle = bounce?.angle,
       clothColor = current.hex(),
+      hudGroup = runCatching { readHudGroup(width, height) }.getOrNull(),
       note = if (cue == null) "no cue ball" else null
     )
+  }
+
+
+  /**
+   * Reads the local player's group from the seven ball icons under their name
+   * at the top left of the HUD. Those icons are the group's still-unpocketed
+   * balls, so the solver can restrict itself to the balls that are actually
+   * ours. Striped icons show a white band across their face (about 40% of the
+   * icon), solids only have a small white number disc (about 2%). Empty slots
+   * carry almost no colour at all.
+   *
+   * Layout is measured at 2400x1080: first icon at 0.197 of the width, 0.029
+   * between icons, centre row at 0.125 of the height. Those are the game's own
+   * HUD fractions and scale with the frame.
+   */
+  private fun readHudGroup(width: Int, height: Int): String? {
+    if (width < 320 || height < 160) return null
+    val first = width * 0.19708f
+    val step = width * 0.02917f
+    val cy = height * 0.125f
+    val radius = width * 0.0105f
+    var solid = 0
+    var stripe = 0
+    for (slot in 0 until 7) {
+      val cx = first + slot * step
+      val x0 = maxOf(0, (cx - radius).toInt())
+      val x1 = minOf(width - 1, (cx + radius).toInt())
+      val y0 = maxOf(0, (cy - radius).toInt())
+      val y1 = minOf(height - 1, (cy + radius).toInt())
+      var coloured = 0
+      var white = 0
+      var total = 0
+      for (yy in y0..y1) {
+        for (xx in x0..x1) {
+          val p = pixels[yy * width + xx]
+          val rr = (p shr 16) and 0xFF
+          val gg = (p shr 8) and 0xFF
+          val bb = p and 0xFF
+          val hi = maxOf(rr, gg, bb)
+          val lo = minOf(rr, gg, bb)
+          total++
+          if (hi - lo > 25 && hi > 50) coloured++
+          if (lo > 100) white++
+        }
+      }
+      if (total == 0) continue
+      val colouredFrac = coloured.toFloat() / total
+      val whiteFrac = white.toFloat() / total
+      if (colouredFrac > 0.2f) {
+        if (whiteFrac > 0.2f) stripe++ else solid++
+      }
+    }
+    if (solid == 0 && stripe == 0) return null
+    return if (stripe > solid) "stripe" else "solid"
   }
 
   // -- Cloth -----------------------------------------------------------------
