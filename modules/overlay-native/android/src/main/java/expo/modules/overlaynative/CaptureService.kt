@@ -151,12 +151,13 @@ class CaptureService : Service() {
 
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
-    // A rotation changes the display bounds; the virtual display and reader have
-    // to be rebuilt or every frame afterwards is stretched.
+    // A rotation changes the display bounds. Android 14 allows only one
+    // createVirtualDisplay() call per MediaProjection token, so resize the
+    // existing VirtualDisplay and give it a fresh reader instead of rebuilding.
     val (w, h) = displaySize()
     if (w != screenWidth || h != screenHeight) {
-      runCatching { rebuildPipeline() }
-        .onFailure { Log.e(TAG, "Failed to rebuild capture pipeline", it) }
+      runCatching { resizePipeline(w, h) }
+        .onFailure { Log.e(TAG, "Failed to resize capture pipeline", it) }
     }
   }
 
@@ -234,13 +235,31 @@ class CaptureService : Service() {
     )
   }
 
-  private fun rebuildPipeline() {
-    val projection = this.projection ?: return
-    virtualDisplay?.release()
-    virtualDisplay = null
-    imageReader?.close()
-    imageReader = null
-    buildPipeline(projection)
+  private fun resizePipeline(w: Int, h: Int) {
+    val display = virtualDisplay ?: return
+    val oldReader = imageReader
+
+    screenWidth = w
+    screenHeight = h
+
+    val scale = CaptureController.config.scale.coerceIn(0.2, 1.0)
+    captureWidth = (w * scale).roundToInt().coerceAtLeast(160)
+    captureHeight = (h * scale).roundToInt().coerceAtLeast(160)
+
+    val reader = ImageReader.newInstance(
+      captureWidth,
+      captureHeight,
+      PixelFormat.RGBA_8888,
+      2
+    )
+    reader.setOnImageAvailableListener(::onImageAvailable, handler)
+    imageReader = reader
+
+    display.resize(captureWidth, captureHeight, resources.displayMetrics.densityDpi)
+    display.setSurface(reader.surface)
+
+    runCatching { oldReader?.setOnImageAvailableListener(null, null) }
+    runCatching { oldReader?.close() }
   }
 
   private fun onImageAvailable(reader: ImageReader) {
